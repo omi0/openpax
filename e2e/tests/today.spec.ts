@@ -90,3 +90,34 @@ test("Today lists the evening's bookings and reflects seat and cancel", async ({
   if (dir) await widget.screenshot({ path: `${dir}/widget.png` });
   await phone.close();
 });
+
+test("staff take a booking with only the guest's name; contact details can follow later", async ({
+  page,
+}) => {
+  const owner = await onboardOwner(page, "Osteria del Ponte");
+  const date = await nextOpenDate(page, owner.slug);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/r/${owner.restaurantId}/today?date=${date}`);
+
+  // an empty day offers "New booking" twice (header and empty state)
+  await page.getByRole("button", { name: "New booking" }).first().click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Date").fill(date);
+  await form.getByLabel("Guest name").fill("Signora Bruni");
+  // no phone, no email: the confirmation stays ticked and simply has nobody to go to
+  await form.locator("button[aria-pressed]:not(:disabled)").first().click();
+  await form.getByRole("button", { name: "Create booking" }).click();
+  await expect(page.getByText("Booking for Signora Bruni created")).toBeVisible();
+  await expect(page.locator("li", { hasText: "Signora Bruni" })).toBeVisible();
+
+  const list = (await (
+    await page.request.get(`/api/v1/restaurants/${owner.restaurantId}/bookings?pageSize=10`)
+  ).json()) as {
+    items: Array<{
+      source: string;
+      customer: { name: string; email: string | null; phone: string | null };
+    }>;
+  };
+  const booking = list.items.find((b) => b.customer.name === "Signora Bruni");
+  expect(booking).toMatchObject({ source: "phone", customer: { email: null, phone: null } });
+});
