@@ -90,3 +90,29 @@ test("Today lists the evening's bookings and reflects seat and cancel", async ({
   if (dir) await widget.screenshot({ path: `${dir}/widget.png` });
   await phone.close();
 });
+
+test("a booking taken over the phone needs only the guest's name", async ({ page }) => {
+  const owner = await onboardOwner(page, "Locanda al Molo");
+  const date = await nextOpenDate(page, owner.slug);
+  const avail = (await (
+    await page.request.get(
+      `/api/public/v1/restaurants/${owner.slug}/availability?date=${date}&partySize=2`,
+    )
+  ).json()) as { slots: Array<{ startLocal: string; available: boolean }> };
+  const time = avail.slots.find((s) => s.available)?.startLocal ?? "";
+  expect(time).not.toBe("");
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/r/${owner.restaurantId}/today?date=${date}`);
+  // an empty day offers "New booking" twice (header and empty state)
+  await page.getByRole("button", { name: "New booking" }).first().click();
+  const form = page.getByRole("dialog");
+  // the phone is optional, like the email
+  await expect(form.getByLabel("Phone")).not.toHaveAttribute("required");
+  await form.getByLabel("Date").fill(date);
+  await form.getByLabel("Guest name").fill("Famiglia Esposito");
+  await form.getByRole("button", { name: new RegExp(`^${time}`) }).click();
+  await form.getByRole("button", { name: "Create booking" }).click();
+  await expect(page.getByText("Booking for Famiglia Esposito created")).toBeVisible();
+  await expect(page.locator("li", { hasText: "Famiglia Esposito" })).toBeVisible();
+});
