@@ -377,6 +377,53 @@ describe("staff bookings", () => {
     expect(tooBig.status).toBe(409);
     expect(tooBig.body.code).toBe("slot_unavailable");
   });
+
+  it("takes bookings by name alone and keeps each such guest apart until a phone is added", async () => {
+    const fx = await createFixture(t);
+    type Created = { id: string; customer: { id: string; phone: string | null } };
+    const byName = (name: string, time: string) =>
+      api<Created>(
+        t,
+        "POST",
+        bookings(fx),
+        {
+          serviceId: fx.serviceId,
+          startsAt: romeInstant(FRIDAY, time),
+          partySize: 2,
+          customer: { name },
+          source: "phone",
+        },
+        fx.session,
+      );
+    const bruni = await byName("Signora Bruni", "19:30");
+    const galli = await byName("Signor Galli", "20:00");
+    expect(bruni.status).toBe(201);
+    expect(galli.status).toBe(201);
+    expect(bruni.body.customer).toMatchObject({ phone: null, email: null });
+    // with nothing to match on, two guests never collapse into one entry
+    expect(galli.body.customer.id).not.toBe(bruni.body.customer.id);
+
+    // the number arrives a few days later
+    const customer = `/api/v1/restaurants/${fx.restaurantId}/customers/${bruni.body.customer.id}`;
+    const edited = await api(t, "PATCH", customer, { phone: "+39 333 4445556" }, fx.session);
+    expect(edited.status).toBe(200);
+    const reread = await api<Created>(
+      t,
+      "GET",
+      `${bookings(fx)}/${bruni.body.id}`,
+      undefined,
+      fx.session,
+    );
+    expect(reread.body.customer.phone).toBe("+393334445556");
+    const other = await api<Created>(
+      t,
+      "GET",
+      `${bookings(fx)}/${galli.body.id}`,
+      undefined,
+      fx.session,
+    );
+    expect(other.body.customer.phone).toBeNull();
+  });
 });
 
 describe("guest contact rules", () => {
