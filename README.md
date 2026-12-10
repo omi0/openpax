@@ -432,10 +432,20 @@ docs/          architecture, embedding, self-hosting
 
 ## Contributing
 
-Issues and pull requests are welcome. For anything larger than a fix, open an
-issue first so we can agree on the approach. Run the checks above before
-pushing, and keep the Italian and English strings in step: every user-facing
-text exists in both.
+OpenPax is open source, but it does not take code from outside: pull requests
+are open to collaborators only. This keeps the whole codebase with a single
+owner, so licensing decisions never need the agreement of every past
+contributor.
+
+Issues are very welcome: bug reports, ideas, missing features and questions.
+Say what happened and what you expected. Please describe changes in words
+rather than pasting patches: every fix is written here from the description,
+so code posted in an issue cannot be used. Reporters are credited in the
+commit that fixes their issue. The code stays under the AGPL, so you are free
+to fork it and change it for yourself.
+
+Collaborators: run the checks above before pushing, and keep the Italian and
+English strings in step: every user-facing text exists in both.
 
 ## License
 
